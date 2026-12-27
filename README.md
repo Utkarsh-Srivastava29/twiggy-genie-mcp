@@ -6,7 +6,7 @@ Food ordering for AI assistants. One TypeScript service has three parts:
 2. **Twiggy MCP server**: remote MCP over Streamable HTTP at `/mcp`, with a bearer token per user and typed input and output schemas on every tool.
 3. **Genie**: Twiggy's own web agent. It has streaming chat, a visible tool-call trace, a live cart panel and live order tracking. It uses the same MCP tools.
 
-> **Live app:** `<LIVE_URL>` · **MCP endpoint:** `<LIVE_URL>/mcp` · **Design doc:** [docs/DESIGN.md](docs/DESIGN.md) · **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md)
+> **Live app:** `https://twiggy-genie-hgfd.onrender.com` · **MCP endpoint:** `https://twiggy-genie-hgfd.onrender.com/mcp` · **Design doc:** [docs/DESIGN.md](docs/DESIGN.md) · **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
 The safety rules are enforced in code, not left to the prompt:
 - **Allergens and diet:** an unsafe dish never reaches a cart, whatever the model asks for.
@@ -90,7 +90,7 @@ The login screen also has one-click buttons for these accounts. You can also sig
 ### Test token for automated tests and MCP clients
 
 ```bash
-curl -s -X POST <LIVE_URL>/api/eval/token \
+curl -s -X POST https://twiggy-genie-hgfd.onrender.com/api/eval/token \
   -H 'Content-Type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 # → {"token":"twg_…","user_id":"usr_…","profile":{…}}
@@ -108,12 +108,12 @@ A web login token (from `POST /api/auth/login`) works on `/mcp` too.
 
 ## Connect an MCP client
 
-The endpoint is `POST <LIVE_URL>/mcp` (Streamable HTTP, stateless, JSON responses) with the header `Authorization: Bearer <token>`. Without a valid token it returns `401` and `WWW-Authenticate: Bearer`.
+The endpoint is `POST https://twiggy-genie-hgfd.onrender.com/mcp` (Streamable HTTP, stateless, JSON responses) with the header `Authorization: Bearer <token>`. Without a valid token it returns `401` and `WWW-Authenticate: Bearer`.
 
 **MCP Inspector**
 ```bash
 npx @modelcontextprotocol/inspector
-# Transport: Streamable HTTP · URL: <LIVE_URL>/mcp
+# Transport: Streamable HTTP · URL: https://twiggy-genie-hgfd.onrender.com/mcp
 # Authentication → Header "Authorization", value "Bearer twg_…"
 ```
 
@@ -123,7 +123,7 @@ npx @modelcontextprotocol/inspector
   "mcpServers": {
     "twiggy": {
       "command": "npx",
-      "args": ["-y", "mcp-remote", "<LIVE_URL>/mcp", "--header", "Authorization:${TWIGGY_AUTH}"],
+      "args": ["-y", "mcp-remote", "https://twiggy-genie-hgfd.onrender.com/mcp", "--header", "Authorization:${TWIGGY_AUTH}"],
       "env": { "TWIGGY_AUTH": "Bearer twg_…" }
     }
   }
@@ -132,12 +132,12 @@ npx @modelcontextprotocol/inspector
 
 **Cursor**, in `.cursor/mcp.json`:
 ```json
-{ "mcpServers": { "twiggy": { "url": "<LIVE_URL>/mcp", "headers": { "Authorization": "Bearer twg_…" } } } }
+{ "mcpServers": { "twiggy": { "url": "https://twiggy-genie-hgfd.onrender.com/mcp", "headers": { "Authorization": "Bearer twg_…" } } } }
 ```
 
 **curl**
 ```bash
-curl -s -X POST <LIVE_URL>/mcp -H "Authorization: Bearer $TOKEN" \
+curl -s -X POST https://twiggy-genie-hgfd.onrender.com/mcp -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_menu","arguments":{"restaurant_id":"R001"}}}'
 ```
@@ -229,7 +229,7 @@ The decisions below are made in code, before or after the model runs ([`src/agen
 ```bash
 npm run eval                        # in-process server, 40 intents + 5 scenarios
 npm run eval -- --limit 25          # first 25 intents only
-npm run eval -- --base <LIVE_URL>   # against the deployed app
+npm run eval -- --base https://twiggy-genie-hgfd.onrender.com   # against the deployed app
 LLM_API_KEY=… npm run eval          # LLM planner (records tokens and cost)
 ```
 
@@ -265,6 +265,10 @@ Global **constraint violations** are counted separately: a diet or allergen brea
 | Cost | $0 (no model calls) |
 
 Full table: [`evals/results/offline.md`](evals/results/offline.md).
+
+The same suite against the **live deployment** (`npm run eval -- --base https://twiggy-genie-hgfd.onrender.com`) also scored **43 / 45, 0 constraint violations**, 3.22 tool calls per case and about 0.8 s per turn including network time. Full table: [`evals/results/live.md`](evals/results/live.md).
+
+> The live app is on Render's free plan, so the first request after a period of no traffic can take about 50 seconds while it wakes up.
 
 **The two failures are I20 and I34, "a dessert under 150" for a tree-nut-allergic vegetarian in Mumbai and Hyderabad.** I checked the dataset: no open dessert restaurant in those cities has a dish ≤ ₹150 without tree nuts. Genie says so and offers safe alternatives, so `max_total` cannot pass. Bending a constraint to make it pass would be worse.
 
