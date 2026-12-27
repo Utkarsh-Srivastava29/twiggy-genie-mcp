@@ -125,3 +125,5 @@ legend { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
   .side { border-top: 1px solid var(--line); max-height: 45vh; }
   .profile-pill { display: none; }
 }
+.preview-card { margin-top: 8px; border: 1px dashed var(--brand); background: #fff8f2; border-radius: 10px; padding: 10px 12px; font-size: 13.5px; }
+.preview-card ul { margin: 6px 0; padding-left: 18px; }

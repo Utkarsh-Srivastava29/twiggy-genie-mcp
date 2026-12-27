@@ -27,6 +27,18 @@ const SUGGESTIONS = [
   "Where is my order?",
 ];
 
+function PreviewCard({ preview }: { preview: any }) {
+  return (
+    <div className="preview-card">
+      <div className="small muted">Order preview · {preview.restaurant.name}</div>
+      <ul>
+        {preview.items.map((i: any) => <li key={i.dish_id}>{i.quantity} × {i.name} — {rupees(i.line_total)}</li>)}
+      </ul>
+      <div><b>Total {rupees(preview.total)}</b> · about {preview.eta_minutes} min · {preview.delivery_address}</div>
+    </div>
+  );
+}
+
 let seq = 0;
 const uid = () => `m${Date.now()}${seq++}`;
 
@@ -192,6 +204,7 @@ export function GenieScreen({ user, meta, onUser, onLogout }: { user: User; meta
                   {m.role === "assistant" && !!m.tools?.length && <ToolTrace tools={m.tools} />}
                   {m.role === "assistant" && m.guardrails?.map((g, i) => <div key={i} className="guardrail">🛡️ {g}</div>)}
                   {m.text ? <Markdown text={m.text} /> : m.streaming ? <span className="typing">Genie is thinking…</span> : null}
+                  {m.preview && !m.text.includes("Order preview from") && <PreviewCard preview={m.preview} />}
                   {m.role === "assistant" && m.awaiting && !m.streaming && m === items[items.length - 1] && (
                     <div className="confirm-row">
                       <button className="primary" disabled={busy} onClick={() => send("yes")}>{m.awaiting === "high_value" ? "Yes, I confirm again" : "Yes, place order"}</button>
