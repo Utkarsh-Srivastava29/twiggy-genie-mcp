@@ -211,7 +211,7 @@ export function GenieScreen({ user, meta, onUser, onLogout }: { user: User; meta
                       <button className="ghost" disabled={busy} onClick={() => send("no")}>Not now</button>
                     </div>
                   )}
-                  {m.metrics && <div className="meta-line">{m.metrics.tool_calls} tool calls · {(m.metrics.latency_ms / 1000).toFixed(1)}s · {m.metrics.brain}</div>}
+                  {m.metrics && <div className="meta-line">{m.metrics.tool_calls} tool calls · {(m.metrics.latency_ms / 1000).toFixed(1)}s · {m.metrics.brain}{m.metrics.llm_error ? " (AI model unavailable, used offline planner)" : ""}</div>}
                 </div>
               ),
             )}

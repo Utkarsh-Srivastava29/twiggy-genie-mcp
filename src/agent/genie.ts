@@ -202,8 +202,11 @@ export async function runGenieTurn(
         try {
           await runLlmPlanner(ctx, client.tools);
         } catch (err) {
-          console.error("[genie] LLM planner failed, using offline planner:", (err as Error).message);
+          const message = (err as Error).message;
+          console.error("[genie] LLM planner failed, using offline planner:", message);
           metrics.brain = "offline";
+          // Surface a short, key-free reason so a misconfigured provider is visible from the UI and evals.
+          metrics.llm_error = message.replace(/AIza[0-9A-Za-z_-]+|sk-[0-9A-Za-z_-]+/g, "[redacted]").slice(0, 200);
           if (!reply) await runOfflinePlanner(ctx);
         }
       } else {

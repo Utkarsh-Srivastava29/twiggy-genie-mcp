@@ -22,6 +22,8 @@ export interface TurnMetrics {
   cost_usd: number;
   latency_ms: number;
   brain: "llm" | "offline" | "policy";
+  /** Why the LLM planner was skipped this turn, when it failed and the offline planner took over. */
+  llm_error?: string;
 }
 
 export interface PendingConfirmation {
