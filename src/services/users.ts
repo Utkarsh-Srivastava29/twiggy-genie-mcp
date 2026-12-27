@@ -46,7 +46,7 @@ function resolveProfile(input: ProfileInput): Profile {
     allergens: normalizeAllergens(p.allergens),
     default_budget: p.default_budget,
     city,
-    address_line: p.address_line?.trim() || `${loc.name}, ${city}`,
+    address_line: p.address_line?.trim() || loc.name,
     lat: loc.lat,
     lng: loc.lng,
   };

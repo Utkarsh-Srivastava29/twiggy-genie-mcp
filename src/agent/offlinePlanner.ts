@@ -136,10 +136,23 @@ async function handleOrder(ctx: TurnContext) {
     ctx.say(`I couldn't search right now: ${search.error?.message}`);
     return;
   }
+  let relaxedNote = "";
+  // "paneer biryani" not available? Try the closest single-word match ("biryani", then "paneer").
+  if (!search.data.restaurants.length && p.query && p.query.includes(" ") && search.data.excluded_dishes_for_safety === 0) {
+    for (const word of p.query.split(" ").reverse()) {
+      if (word.length < 4) continue;
+      const retry = await ctx.tools.call("search_restaurants", { ...filters, cuisine: undefined, query: word });
+      if (retry.ok && retry.data.restaurants.length) {
+        relaxedNote = `There's no ${p.query} near you right now, so here's the closest match. `;
+        search = retry;
+        break;
+      }
+    }
+  }
 
   if (!search.data.restaurants.length) {
     // Explain why, then offer safe alternatives rather than breaking a constraint.
-    const blockedBySafety = search.data.excluded_dishes_for_safety > 0 && !!p.query;
+    const blockedBySafety = search.data.excluded_dishes_for_safety > 0 && !!(p.query || p.cuisine);
     const altFilters: Record<string, unknown> = { limit: 3 };
     const altCuisine = p.cuisine ?? (p.query && /prawn|crab|fish/.test(p.query) ? "Seafood" : p.query && /fried rice|noodle|manchurian/.test(p.query) ? "Chinese" : undefined);
     if (altCuisine) altFilters.cuisine = altCuisine;
@@ -155,7 +168,7 @@ async function handleOrder(ctx: TurnContext) {
     }
     state.suggestions = list;
     const why = blockedBySafety
-      ? `Every ${p.query} near you conflicts with your profile (${[DIET_WORD[profile.diet], ...profile.allergens.map((a) => `no ${a.replace("_", " ")}`), ...(state.avoid_allergens ?? []).map((a) => `no ${a.replace("_", " ")}`)].join(", ")}), so I won't add it.`
+      ? `Every ${p.query ?? `${p.cuisine} dish`} near you that fits conflicts with your profile (${[DIET_WORD[profile.diet], ...[...new Set([...profile.allergens, ...(state.avoid_allergens ?? [])])].map((a) => `no ${a.replace("_", " ")}`)].join(", ")}), so I won't add it.`
       : `I couldn't find anything matching ${constraintSummary(p, budgetCap) || "that"} near you right now.`;
     ctx.say(list.length ? `${why} Here are safe alternatives you might like:\n\n${suggestionsText(list)}\n\nShall I add one of these? Just say the number.` : `${why} Could you loosen one of the constraints?`);
     return;
@@ -174,11 +187,11 @@ async function handleOrder(ctx: TurnContext) {
   why.push(`${best.dish.eta_minutes} min away`);
   why.push(`rated ${best.dish.rating}`);
   const intro =
+    relaxedNote +
     `I picked **${qty > 1 ? `${qty} × ` : ""}${best.dish.name}** from **${best.restaurant.name}** (${why.join(", ")}). ` +
     `It's ${DIET_WORD[profile.diet]}${profile.allergens.length || state.avoid_allergens?.length ? ` and free of ${[...new Set([...profile.allergens, ...(state.avoid_allergens ?? [])])].map((a) => a.replace("_", " ")).join(", ")}` : ""}.` +
     (others.length ? `\n\nOther options: ${others.map((o) => `${o.name} (${rupees(o.price)}, ${o.restaurant_name})`).join("; ")}.` : "");
-  const ok = await addAndPreview(ctx, best.dish.id, qty, intro);
-  if (!ok) search = search; // nothing else to do; the message already explains the failure
+  await addAndPreview(ctx, best.dish.id, qty, intro);
 }
 
 async function currentCart(ctx: TurnContext) {
