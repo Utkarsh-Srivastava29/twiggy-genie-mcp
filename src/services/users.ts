@@ -113,13 +113,16 @@ export function signup(input: z.input<typeof signupSchema>): { user: User; token
   return { user, token: issueToken(user.id, "web") };
 }
 
+let dummyHash: string | null = null;
+
 export function login(emailRaw: string, password: string): { user: User; token: string } {
   const email = String(emailRaw ?? "").toLowerCase();
   const row = getDb().prepare("SELECT id, password_hash FROM users WHERE email = ? AND is_eval = 0").get(email) as
     | { id: string; password_hash: string }
     | undefined;
   // Compare against a dummy hash when the user does not exist so timing does not leak which emails exist.
-  const ok = bcrypt.compareSync(String(password ?? ""), row?.password_hash ?? "$2a$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinv");
+  dummyHash ??= bcrypt.hashSync("timing-equaliser", 10);
+  const ok = bcrypt.compareSync(String(password ?? ""), row?.password_hash ?? dummyHash);
   if (!row || !ok) throw new AppError("INVALID_CREDENTIALS", "Wrong email or password", 401);
   return { user: getUser(row.id), token: issueToken(row.id, "web") };
 }
