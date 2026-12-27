@@ -66,7 +66,7 @@ The SQLite database is created and seeded on first boot. Seeding is idempotent a
 | `ENFORCE_OPEN_HOURS` | `false` | Also enforce `open_hours` (IST) on top of `is_open` |
 | `LLM_PROVIDER` | `gemini` | `gemini`, `groq`, `openrouter`, `openai`, `custom` or `offline` |
 | `LLM_API_KEY` | (empty) | With no key, Genie uses its deterministic offline planner |
-| `LLM_MODEL` | provider default | e.g. `gemini-2.5-flash`, `llama-3.3-70b-versatile` |
+| `LLM_MODEL` | provider default | e.g. `gemini-3.5-flash-lite`, `llama-3.3-70b-versatile` |
 | `LLM_BASE_URL` | (empty) | Only for `custom` (any OpenAI-compatible endpoint) |
 | `LLM_PRICE_INPUT_PER_M` / `LLM_PRICE_OUTPUT_PER_M` | `0.30` / `2.50` | USD per million tokens, used for the eval cost column |
 

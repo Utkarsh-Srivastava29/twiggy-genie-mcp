@@ -27,7 +27,7 @@ interface ProviderConfig {
 }
 
 const DEFAULTS: Record<string, { baseUrl: string; model: string }> = {
-  gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-2.5-flash" },
+  gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.5-flash-lite" },
   groq: { baseUrl: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile" },
   openrouter: { baseUrl: "https://openrouter.ai/api/v1", model: "google/gemini-2.5-flash" },
   openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-4.1-mini" },
