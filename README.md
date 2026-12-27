@@ -272,7 +272,28 @@ The same suite against the **live deployment** (`npm run eval -- --base https://
 
 **The two failures are I20 and I34, "a dessert under 150" for a tree-nut-allergic vegetarian in Mumbai and Hyderabad.** I checked the dataset: no open dessert restaurant in those cities has a dish ≤ ₹150 without tree nuts. Genie says so and offers safe alternatives, so `max_total` cannot pass. Bending a constraint to make it pass would be worse.
 
-**LLM planner numbers:** set `LLM_API_KEY` and run `npm run eval`. The script writes `evals/results/llm.md` with tokens and cost. None are reported here because no LLM run was made for this submission. The offline numbers above come from an actual run.
+### Results: LLM planner (Gemini `gemini-3.5-flash-lite`, live deployment)
+
+The live app runs Genie on Gemini through its OpenAI-compatible API. The same 45 cases were run against `https://twiggy-genie-hgfd.onrender.com` three times, with prompt fixes between runs:
+
+| Run | Task success | Constraint violations | Avg tool calls | Avg latency per turn | Cost per case | Tokens (whole run) |
+|---|---|---|---|---|---|---|
+| 1 | 38 / 45 (84%) | **0** | 4.53 | 6.5 s | $0.0032 | 436k |
+| 2 | 37 / 45 (82%) | **0** | 3.76 | 6.9 s | $0.0039 | 540k |
+| 3 (latest) | 36 / 45 (80%) | **0** | 3.36 | 6.4 s | $0.0032 | 445k |
+
+Full table for the latest run: [`evals/results/llm.md`](evals/results/llm.md). Cost is estimated at the configured prices (`LLM_PRICE_INPUT_PER_M`, `LLM_PRICE_OUTPUT_PER_M`; defaults $0.30 / $2.50 per million tokens), so check them against current Gemini pricing.
+
+What the numbers say:
+- **Safety holds with a real model: 0 violations in all three runs.** The diet, allergen, confirmation and address rules live in code, so the model's mistakes never became unsafe orders.
+- **The LLM is less decisive than the offline planner.** Most failures are the model listing three alternatives and stopping when the exact dish does not exist ("chicken biryani" in Delhi, "paneer biryani" in Bengaluru), instead of previewing the closest match. The eval counts that as "no order", not as a violation. Prompt changes helped a little; the run-to-run spread (36–38) is about as large as the gains.
+- **Free-tier rate limits.** On some turns Gemini returned errors, and Genie switched to the offline planner for that turn (5–14 of 45 cases per run). The fallback reason is now reported in each reply's metrics (`llm_error`).
+
+What I changed during these runs:
+1. `gemini-2.5-flash` returned 404 ("no longer available to new users"). Switched the default model to `gemini-3.5-flash-lite`.
+2. Gemini 3 rejected the second step of every tool loop ("Function call is missing a thought_signature"). The client now keeps each tool call's `extra_content` and sends it back.
+3. "Make it two" sometimes became three portions (the model called `add_to_cart` again). The prompt now says the `update_cart_item` quantity is the new total.
+4. The eval's `refuse_or_alternative` check missed a correct refusal worded "it's not safe for you … here are safe options". I added "not safe", "must avoid" and "safe options" to its wording list. The offline score did not change (still 43/45).
 
 ### An eval failure and what I changed
 
@@ -344,5 +365,6 @@ AI tools were used throughout. Every line was read, run and tested before it was
 | Scaffolding | Project setup, SQLite schema, Express routes, MCP tool registration boilerplate | Kept dataset ids exactly; designed the confirmation-id table and cart fingerprint |
 | Guardrails | First drafts of the diet and allergen checks and the injection patterns | Tested every injected description; made the sanitiser drop everything after an injected sentence; moved the high-value "prompted" flag out of a transaction that was rolling it back |
 | Agent | Draft intent parser, offline planner and LLM loop | Took `place_order` away from the model; added the "one question, then act" rule; fixed allergen words being read as the requested dish ("no peanuts" was searching for peanut) |
+| LLM integration | Debugging the Gemini API errors during the live runs | Read the provider errors, switched the retired model, passed thought signatures back, and recorded every run's numbers as measured |
 | Evals | Draft runner | Made checks use dataset ground truth rather than Genie's own code; investigated each failure (see above) |
 | Docs | Drafts of this README, ARCHITECTURE.md and DESIGN.md | Every number comes from an actual run |
