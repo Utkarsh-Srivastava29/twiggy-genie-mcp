@@ -3,7 +3,7 @@
 export interface ChatMessage {
   role: "system" | "user" | "assistant" | "tool";
   content: string | null;
-  tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string } }[];
+  tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string }; extra_content?: unknown }[];
   tool_call_id?: string;
   name?: string;
 }
@@ -15,7 +15,8 @@ export interface ToolDef {
 
 export interface LlmResult {
   content: string;
-  toolCalls: { id: string; name: string; arguments: string }[];
+  /** extra_content carries provider data that must be sent back unchanged, e.g. Gemini's thought_signature. */
+  toolCalls: { id: string; name: string; arguments: string; extra_content?: unknown }[];
   usage: { input: number; output: number };
 }
 
@@ -104,7 +105,7 @@ export async function streamChat(
   const reader = res.body.getReader();
   let buffer = "";
   let content = "";
-  const calls = new Map<number, { id: string; name: string; arguments: string }>();
+  const calls = new Map<number, { id: string; name: string; arguments: string; extra_content?: unknown }>();
   const usage = { input: 0, output: 0 };
 
   const handle = (line: string) => {
@@ -129,10 +130,12 @@ export async function streamChat(
     }
     for (const tc of delta.tool_calls ?? []) {
       const idx = tc.index ?? calls.size;
-      const cur = calls.get(idx) ?? { id: tc.id ?? `call_${idx}_${Date.now()}`, name: "", arguments: "" };
+      const cur: { id: string; name: string; arguments: string; extra_content?: unknown } =
+        calls.get(idx) ?? { id: tc.id ?? `call_${idx}_${Date.now()}`, name: "", arguments: "" };
       if (tc.id) cur.id = tc.id;
       if (tc.function?.name) cur.name += tc.function.name;
       if (tc.function?.arguments) cur.arguments += tc.function.arguments;
+      if (tc.extra_content) cur.extra_content = tc.extra_content;
       calls.set(idx, cur);
     }
   };

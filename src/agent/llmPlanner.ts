@@ -106,7 +106,13 @@ export async function runLlmPlanner(ctx: TurnContext, specs: ToolSpec[]): Promis
     const assistant: ChatMessage = {
       role: "assistant",
       content: res.content || null,
-      tool_calls: res.toolCalls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: c.arguments || "{}" } })),
+      tool_calls: res.toolCalls.map((c) => ({
+        id: c.id,
+        type: "function",
+        function: { name: c.name, arguments: c.arguments || "{}" },
+        // Gemini 3 models reject the next request unless each call's thought_signature is sent back.
+        ...(c.extra_content ? { extra_content: c.extra_content } : {}),
+      })),
     };
     messages.push(assistant);
     ctx.conversation.messages.push(assistant);
