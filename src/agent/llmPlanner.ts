@@ -118,9 +118,8 @@ export async function runLlmPlanner(ctx: TurnContext, specs: ToolSpec[]): Promis
       } catch {
         args = {};
       }
-      const out = MODEL_TOOLS.has(call.name)
-        ? await ctx.tools.call(call.name, args)
-        : { ok: false, data: null, error: { code: "POLICY_BLOCKED", message: `${call.name} is not available to the assistant. The app places orders after the user says yes.` }, ms: 0 };
+      // place_order (and anything unknown) is refused by the guarded tool layer, which also records a guardrail event.
+      const out = await ctx.tools.call(call.name, args);
       const content = JSON.stringify(out.ok ? compactForModel(call.name, out.data) : { error: out.error }).slice(0, 12000);
       const toolMsg: ChatMessage = { role: "tool", tool_call_id: call.id, name: call.name, content };
       messages.push(toolMsg);
