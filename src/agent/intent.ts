@@ -166,7 +166,9 @@ export function parseIntent(raw: string): ParsedIntent {
 
   /* ------------------------------ dish ------------------------------ */
   const vocab = dishVocabulary();
-  const normalized = t.split(" ").map(singular).join(" ");
+  // Words inside "no peanuts" / "without dairy" / "gluten free" are exclusions, not the dish being asked for.
+  const withoutExclusions = t.replace(avoidRe, " ").replace(/\b([a-z]+(?:[- ]nut)?)[- ]free\b/g, " ");
+  const normalized = withoutExclusions.split(" ").map(singular).join(" ");
   const phrase = vocab.phrases.find((p) => p.split(" ").length > 1 && normalized.includes(` ${p.split(" ").map(singular).join(" ")} `));
   if (phrase) out.query = phrase;
   else {
