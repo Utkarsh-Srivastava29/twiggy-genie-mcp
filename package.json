@@ -13,7 +13,7 @@
     "build": "vite build && tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "seed": "tsx src/db/seed-cli.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p web/tsconfig.json",
     "test": "vitest run",
     "eval": "tsx evals/run.ts"
   },
