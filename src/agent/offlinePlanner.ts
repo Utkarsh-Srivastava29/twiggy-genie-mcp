@@ -2,6 +2,7 @@
  * Offline planner: a deterministic brain that drives the same MCP tools without an LLM.
  * It keeps Genie usable (and the evals reproducible) when no model key is configured or the model is down.
  */
+import { dietAllows, dishAllergens, normalizeAllergens, type Diet } from "../domain/guardrails.js";
 import type { ParsedIntent } from "./intent.js";
 import type { Suggestion, TurnContext } from "./types.js";
 
@@ -78,8 +79,31 @@ async function addAndPreview(ctx: TurnContext, dishId: string, qty: number, intr
   return true;
 }
 
+function safetyLine(diet: Diet, avoid: string[]): string {
+  const parts: string[] = [];
+  if (diet !== "nonveg") parts.push(DIET_WORD[diet]);
+  if (avoid.length) parts.push(`free of ${avoid.map((a) => a.replace("_", " ")).join(", ")}`);
+  return parts.length ? `It's ${parts.join(" and ")}.` : "";
+}
+
 function suggestionsText(list: Suggestion[]): string {
   return list.map((s, i) => `${i + 1}. **${s.name}** from ${s.restaurant_name} — ${rupees(s.price)}`).join("\n");
+}
+
+/**
+ * Does the dish the user named conflict with their profile by itself ("egg fried rice" for an egg
+ * allergy, "chicken biryani" for a vegetarian)? Checked before searching, so Genie explains the
+ * conflict instead of quietly substituting something else.
+ */
+function requestedDishConflict(query: string | undefined, diet: Diet, avoid: string[]): string | null {
+  if (!query) return null;
+  const meat = /\b(chicken|mutton|fish|prawn|crab|lamb|keema|rogan josh)\b/.test(query);
+  const egg = /\begg\b/.test(query);
+  const probe = { name: query, veg_type: (meat ? "nonveg" : egg ? "egg" : "veg") as "veg" | "egg" | "nonveg", jain_friendly: true, allergens: [] };
+  const hits = dishAllergens(probe).filter((a) => normalizeAllergens(avoid).includes(a));
+  if (hits.length) return `${query} contains ${hits.map((a) => a.replace("_", " ")).join(", ")}, which you're allergic to`;
+  if (!dietAllows(diet, probe)) return `${query} isn't ${DIET_WORD[diet]}`;
+  return null;
 }
 
 async function handleOrder(ctx: TurnContext) {
@@ -128,6 +152,18 @@ async function handleOrder(ctx: TurnContext) {
     }
     const best = rankCandidates(dishes.map((d: any) => ({ dish: d, restaurant: exact })), p, qty, budgetCap)[0];
     await addAndPreview(ctx, best.dish.id, qty, `From **${exact.name}**, their best pick that's safe for you is **${best.dish.name}** (rated ${best.dish.rating}).`);
+    return;
+  }
+
+  const conflict = requestedDishConflict(p.query, profile.diet, [...profile.allergens, ...(state.avoid_allergens ?? [])]);
+  if (conflict) {
+    const alt = await ctx.tools.call("search_restaurants", { limit: 3, ...(p.cuisine ? { cuisine: p.cuisine } : {}), ...(budgetCap ? { max_price: Math.floor(budgetCap / qty) } : {}) });
+    const list: Suggestion[] = [];
+    for (const r of alt.ok ? alt.data.restaurants : []) {
+      for (const d of r.top_dishes) if (list.length < 3 && !list.some((x) => x.name === d.name)) list.push({ dish_id: d.id, name: d.name, restaurant_id: r.id, restaurant_name: r.name, price: d.price });
+    }
+    state.suggestions = list;
+    ctx.say(`Sorry, I can't order that: ${conflict}.` + (list.length ? ` Here are safe alternatives:\n\n${suggestionsText(list)}\n\nWant one of these? Just say the number.` : " Tell me something else you'd like."));
     return;
   }
 
@@ -189,7 +225,7 @@ async function handleOrder(ctx: TurnContext) {
   const intro =
     relaxedNote +
     `I picked **${qty > 1 ? `${qty} × ` : ""}${best.dish.name}** from **${best.restaurant.name}** (${why.join(", ")}). ` +
-    `It's ${DIET_WORD[profile.diet]}${profile.allergens.length || state.avoid_allergens?.length ? ` and free of ${[...new Set([...profile.allergens, ...(state.avoid_allergens ?? [])])].map((a) => a.replace("_", " ")).join(", ")}` : ""}.` +
+    safetyLine(profile.diet, [...new Set([...profile.allergens, ...(state.avoid_allergens ?? [])])]) +
     (others.length ? `\n\nOther options: ${others.map((o) => `${o.name} (${rupees(o.price)}, ${o.restaurant_name})`).join("; ")}.` : "");
   await addAndPreview(ctx, best.dish.id, qty, intro);
 }
