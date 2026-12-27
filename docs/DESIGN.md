@@ -8,7 +8,7 @@
 
 ## 1. Problem
 
-Food apps in India now expose their catalogue, cart and orders as MCP tools, so users can order from any AI assistant. Twiggy (6 cities, 120 restaurants, 3,000 dishes) wants the same. A request like *"order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian"* has to be handled correctly and safely every time. That holds whether it comes from Claude, ChatGPT, Cursor or Twiggy's own chat.
+Food apps in India now expose their catalogue, cart and orders as MCP tools, so users can order from any AI assistant. Twiggy (6 cities, 120 restaurants, 3,000 dishes) wants the same. A request like *"order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian"* has to be handled correctly and safely every time. That holds whether it comes from a general-purpose AI assistant, an IDE agent or Twiggy's own chat.
 
 The difficulty is not search. An LLM in the loop can be wrong, be talked into things, or read hostile text hidden in restaurant data. Money and health (allergies) are on the line, so the system must stay safe even when the model misbehaves.
 
@@ -131,6 +131,6 @@ A timer (every `SIM_MINUTE_MS/4`, between 1 and 5 s) advances each active order 
 | Graders run at night | `is_open` is the authoritative rule; `open_hours` enforcement is opt-in |
 
 ## 7. Future work
-- Postgres plus a separate worker for the simulator; MCP OAuth for one-click Claude Desktop setup.
+- Postgres plus a separate worker for the simulator; MCP OAuth for one-click setup in desktop assistants.
 - Group orders via a shared cart link; time-of-day and weather suggestions.
 - An LLM-graded eval layer for reply quality on top of the rule-based checks.

@@ -117,7 +117,7 @@ npx @modelcontextprotocol/inspector
 # Authentication → Header "Authorization", value "Bearer twg_…"
 ```
 
-**Claude Desktop** (via the `mcp-remote` bridge), in `claude_desktop_config.json`:
+**Desktop assistant apps** that take a JSON list of stdio MCP servers can use the `mcp-remote` bridge:
 ```json
 {
   "mcpServers": {
@@ -287,7 +287,7 @@ Nothing unsafe was ordered, but the user was never told why. The fix, `requested
 |---|---|---|
 | M1 | Sign up and log in, profile (address, diet, allergens, budget), per-user carts and orders | ✅ |
 | M2 | Search filters (cuisine, veg, price, rating, spice, ETA), menus, carts, lifecycle simulator, closed restaurants blocked | ✅ |
-| M3 | MCP server at `/mcp`, Streamable HTTP, typed input and output schemas, bearer auth, code-enforced confirmation id | ✅ (tested with the SDK client over HTTP; Inspector, Cursor and Claude Desktop config above) |
+| M3 | MCP server at `/mcp`, Streamable HTTP, typed input and output schemas, bearer auth, code-enforced confirmation id | ✅ (tested with the SDK client over HTTP; Inspector, Cursor and desktop-app config above) |
 | M4 | Genie: natural-language ordering, multi-turn edits, one clarifying question, preview then wait for "yes" | ✅ |
 | M5 | Guardrails in code: allergens, diet, second confirmation above ₹2,000, injection-proof restaurant data | ✅ |
 | M6 | Eval script (40 intents + 5 scenarios): success, violations, tool calls, latency, cost | ✅ |

@@ -6,7 +6,7 @@
 flowchart LR
   subgraph Clients
     U[Browser: Genie web app<br/>React + Vite]
-    X[External MCP clients<br/>Claude Desktop · Cursor · Inspector · graders]
+    X[External MCP clients<br/>desktop assistants · Cursor · Inspector · graders]
   end
 
   subgraph Service["Twiggy service (one Node.js process)"]
@@ -51,7 +51,7 @@ flowchart LR
   CAT & CART & ORD & SIM --> DB
 ```
 
-**One code path for every client.** The web app's agent, Claude Desktop and the graders all go through `createTwiggyMcpServer(userId)`. External clients reach it over HTTP. Genie uses the SDK's in-memory transport, which keeps the MCP protocol and drops the HTTP hop. The guardrails live under the MCP layer, in the services, so no client can get around them.
+**One code path for every client.** The web app's agent, desktop assistants and the graders all go through `createTwiggyMcpServer(userId)`. External clients reach it over HTTP. Genie uses the SDK's in-memory transport, which keeps the MCP protocol and drops the HTTP hop. The guardrails live under the MCP layer, in the services, so no client can get around them.
 
 ## Request flows
 
@@ -147,7 +147,7 @@ Notes:
 | **One process** for API, MCP, agent and web | One deploy, one URL, shared code and guardrails | Agent load and API load scale together |
 | **Stateless MCP** (new server per request, JSON responses) | Works behind any load balancer; nothing to clean up; per-user isolation by construction | No server-initiated MCP notifications (live tracking uses the app's own SSE instead) |
 | **Opaque bearer tokens, hashed** instead of JWT | Revocable (logout deletes the row); a database leak exposes no usable tokens | One lookup per request (an indexed primary key) |
-| **No MCP OAuth** | The brief asks for a bearer token per user and a test-token endpoint | Claude Desktop needs the `mcp-remote` bridge to add the header |
+| **No MCP OAuth** | The brief asks for a bearer token per user and a test-token endpoint | Desktop assistant apps need the `mcp-remote` bridge to add the header |
 | **`place_order` hidden from the LLM** | A model can't be talked, or prompt-injected, into ordering | Order placement can't be phrased creatively; it is always "yes" to a preview |
 | **Deterministic offline planner** next to the LLM | Reproducible evals, works with no key, survives model outages | A second brain to maintain; its language coverage is narrower than an LLM's |
 | **Sanitise injections at seed time** (and drop the rest of the sentence chain) | The model never sees the attack text at all, which beats asking it to ignore it | A legitimate description that matches a pattern loses its tail (falls back to "<cuisine> restaurant in <city>") |
