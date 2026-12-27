@@ -1,13 +1,17 @@
 # ---- build ----
-FROM node:22-slim AS build
+# Full Debian image for the build stage: it has python, make, g++ and CA certificates,
+# so native modules can compile if a prebuilt binary is not available.
+FROM node:22-bookworm AS build
 WORKDIR /app
+ENV npm_config_update_notifier=false npm_config_fund=false npm_config_audit=false
 COPY package.json package-lock.json ./
-RUN npm ci
+# Print npm's debug log if the clean install fails, then fall back to a regular install.
+RUN npm ci || (echo "---- npm ci failed, debug log ----"; tail -n 80 /root/.npm/_logs/*-debug-0.log; npm install)
 COPY . .
 RUN npm run build && npm prune --omit=dev
 
 # ---- run ----
-FROM node:22-slim
+FROM node:22-bookworm-slim
 ENV NODE_ENV=production PORT=3000 DATABASE_PATH=/data/twiggy.db
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
