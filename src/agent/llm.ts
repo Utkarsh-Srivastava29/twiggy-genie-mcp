@@ -59,6 +59,22 @@ export function llmPricing() {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * After the provider reports an exhausted quota, skip it for a while so turns fall back to the offline
+ * planner at once instead of waiting through retries.
+ */
+const QUOTA_COOLDOWN_MS = 10 * 60_000;
+let pausedUntil = 0;
+let pauseReason = "";
+
+export function llmPaused(now = Date.now()): string | null {
+  return now < pausedUntil ? pauseReason : null;
+}
+
+function isQuotaError(status: number, body: string): boolean {
+  return status === 429 && /quota|exceeded|RESOURCE_EXHAUSTED|per day|perday/i.test(body);
+}
+
 export async function streamChat(
   messages: ChatMessage[],
   tools: ToolDef[],
@@ -89,6 +105,14 @@ export async function streamChat(
     if (res.status === 400 && body.stream_options) {
       delete body.stream_options; // some compatible APIs reject it
       continue;
+    }
+    if (res.status === 429) {
+      const body = await res.clone().text().catch(() => "");
+      if (isQuotaError(429, body)) {
+        pausedUntil = Date.now() + QUOTA_COOLDOWN_MS;
+        pauseReason = "LLM quota exhausted; using the offline planner for 10 minutes";
+        throw new Error(`LLM request failed (429): ${body.slice(0, 300)}`);
+      }
     }
     if (res.status === 429 || res.status >= 500) {
       await sleep(1000 * 2 ** attempt);

@@ -11,7 +11,7 @@ import { normalizeAllergens } from "../domain/guardrails.js";
 import { newId, nowIso } from "../lib/util.js";
 import { getUser } from "../services/users.js";
 import { isAffirmative, isAmbiguousOrder, isNegative, parseIntent } from "./intent.js";
-import { llmConfig, type ChatMessage } from "./llm.js";
+import { llmConfig, llmPaused, type ChatMessage } from "./llm.js";
 import { runLlmPlanner } from "./llmPlanner.js";
 import { TwiggyToolClient, type ToolOutcome } from "./mcpClient.js";
 import { formatOrderPlaced, formatPreview, runOfflinePlanner } from "./offlinePlanner.js";
@@ -196,7 +196,9 @@ export async function runGenieTurn(
       state.clarifications_in_a_row = mustClarify ? asked + 1 : 0;
 
       const ctx: TurnContext = { user, conversation, parsed, tools, emit, say, appendSilently, mustClarify, metrics, signal: opts.signal };
-      const useLlm = !opts.forceOffline && !!llmConfig();
+      const paused = llmConfig() ? llmPaused() : null;
+      const useLlm = !opts.forceOffline && !!llmConfig() && !paused;
+      if (paused) metrics.llm_error = paused;
       if (useLlm) {
         metrics.brain = "llm";
         try {
